@@ -13,12 +13,12 @@ Designed for Chartered Accountants, lawyers, business owners, and compliance pro
 ## Features
 
 - **Bulk validation (one identifier per line):** Supports Unix (`\n`), Windows (`\r\n`), and legacy CR (`\r`) line endings, blank-line ignoring, outer-whitespace trimming, and ASCII-only lowercase-to-uppercase normalization.
-- **Segment-by-segment CIN validation:** Validates listing status (`L`/`U`), 5-digit NIC industry code (leading zeros preserved), state/UT code (current, historical, and alternate codes), incorporation year (no arbitrary minimum year; rejects `0000` and future years), 3-letter company type (12 corroborated codes), and 6-digit registration number (leading zeros preserved).
+- **Segment-by-segment CIN validation:** Validates listing status (`L`/`U`), 5-digit NIC industry code (leading zeros preserved), state/UT code (corroborated current/historical codes; uncorroborated abbreviations like `CG`, `OD`, `UA`, `UK`, `UT` flagged `Needs review`), incorporation year (no arbitrary minimum year; rejects `0000` and future years), 3-letter company type (11 corroborated codes + `FLC` flagged `Needs review` due to conflicting docs), and 6-digit registration number (leading zeros preserved).
 - **Honest LLPIN validation (`AAA-1234`):** Distinguishes missing hyphens, non-ASCII dashes, invalid length, invalid prefix letters, and invalid suffix digits. Never fabricates unencoded fields (displays `Not applicable` for listing status and `Not encoded in LLPIN` for state and year).
 - **Clear three-tier status model:** Separates **`Valid format`**, **`Unsupported / review`** (unknown state or company type code that cannot be confirmed malformed offline), and **`Invalid`** (definitively malformed input).
 - **Conservative normalization:** Preserves raw input and original line numbers. Does **not** silently strip internal spaces, punctuation, or Unicode lookalikes (e.g., Cyrillic letters, en-dashes, zero-width spaces).
-- **Duplicate tracking & stale-result protection:** Flags duplicate normalized values with the first line seen without discarding input rows, and warns clearly if you edit the textarea after running a check.
-- **Large-batch support (up to 5,000 identifiers):** Processes thousands of lines efficiently in memory and paginates rendered rows (100 per page). Refuses oversized batches explicitly without silently truncating.
+- **Duplicate tracking & stale-result protection:** Flags duplicate normalized values with the first line seen without discarding input rows, warns clearly if you edit the textarea after running a check, and labels stale exports `Export CSV (previous run)` (`-previous-run.csv`).
+- **Large-batch protection (up to 5,000 identifiers / 250,000 characters):** Processes thousands of lines efficiently in memory and paginates rendered rows (100 per page). Refuses oversized batches or giant single lines explicitly without silently truncating.
 - **Safe CSV export:** Preserves original and normalized values, quotes fields per RFC 4180, and neutralizes spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`, including whitespace-padded triggers).
 - **Responsive & accessible:** Full table on desktop (`≥ 1024px`), 2-column cards on tablet (`680px–1023px`), single-column cards on mobile (`375px`), icons + labels (never color alone), keyboard shortcut (`Ctrl/⌘ + Enter`), visible focus indicators, and `aria-live` result announcements.
 - **100% private & local:** No backend, database, authentication, runtime LLM, or external API calls. Pasted identifiers never leave your browser.
@@ -30,7 +30,7 @@ Designed for Chartered Accountants, lawyers, business owners, and compliance pro
 - **UI:** React 18, TypeScript 5.6 (`strict` + `noUncheckedIndexedAccess`), Vite 6
 - **Styling:** Plain CSS with reusable custom-property design tokens (`src/index.css`)
 - **Icons:** Lucide React
-- **Testing:** Vitest 2 (pure Node environment for the validation engine)
+- **Testing:** Vitest 4 (pure Node environment for the validation engine)
 - **Linting:** ESLint 9 with `typescript-eslint` strict rules
 
 ---
@@ -69,7 +69,7 @@ cin-checker/
 │   ├── App.tsx             # Stateful UI shell & pagination
 │   ├── main.tsx
 │   └── index.css           # Design tokens & responsive styles
-├── tests/                  # Vitest unit tests (42 tests across 4 files)
+├── tests/                  # Vitest unit tests (44 tests across 4 files)
 ├── docs/
 │   ├── research.md         # Sources, verified rules, historical codes & uncertainties
 │   ├── architecture.md     # Mermaid data-flow diagram & module guide
@@ -114,7 +114,8 @@ Key references, corroborated corporate records, and historical state-code discre
 - Format validation does **not** verify actual company/LLP existence or compliance status.
 - CINs and LLPINs do not carry a publicly documented checksum digit, so typos preserving segment types cannot be detected offline.
 - NIC industry codes are validated as 5 ASCII digits only (no offline industry-name lookup table).
-- Uncorroborated third-party state/company code aliases (e.g., `PN`, `TZ`, `PD`, `PLN`) are intentionally flagged as `Review` rather than hard-coded as valid.
+- `FLC` has conflicting interpretations across secondary guides vs. published records (`U63040DL1984FLC210663`) and is flagged `Needs review` pending official MCA verification.
+- Uncorroborated general/legacy state abbreviations (`CG`, `OD`, `UA`, `UK`, `UT`) and isolated blog aliases (`PN`, `TZ`, `PD`, `PLN`) are flagged `Needs review` rather than hard-coded as valid.
 - Foreign identifiers (`FCRN`, `FLLPIN`) are out of scope.
 - When opening exported CSVs in Excel, import NIC and registration-number columns as **Text** if you want Excel itself to preserve leading zeros visually (the raw CSV retains them verbatim).
 
@@ -130,7 +131,7 @@ npm run lint
 npm run build
 ```
 
-Current status: **42/42 Vitest tests passing**, **0 ESLint errors/warnings**, and **production build passing**. Full browser QA notes and discovered fixes are recorded in [`docs/testing.md`](docs/testing.md).
+Current status: **44/44 Vitest tests passing**, **0 ESLint errors/warnings**, **0 `npm audit` vulnerabilities**, and **production build passing**. Full browser QA notes and discovered fixes are recorded in [`docs/testing.md`](docs/testing.md).
 
 ---
 

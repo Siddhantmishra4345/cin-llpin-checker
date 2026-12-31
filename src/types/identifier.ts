@@ -25,6 +25,7 @@ export type IssueCode =
   | 'CIN_INVALID_INDUSTRY_CODE'
   | 'CIN_INVALID_STATE_FORMAT'
   | 'CIN_UNKNOWN_STATE_CODE'
+  | 'CIN_UNCORROBORATED_STATE_CODE'
   | 'CIN_HISTORICAL_STATE_CODE'
   | 'CIN_ALTERNATE_STATE_CODE'
   | 'CIN_INVALID_YEAR_FORMAT'
@@ -32,6 +33,7 @@ export type IssueCode =
   | 'CIN_FUTURE_YEAR'
   | 'CIN_INVALID_COMPANY_TYPE_FORMAT'
   | 'CIN_UNKNOWN_COMPANY_TYPE'
+  | 'CIN_DISPUTED_COMPANY_TYPE'
   | 'CIN_INVALID_REGISTRATION_NUMBER'
   | 'LLPIN_MISSING_HYPHEN'
   | 'LLPIN_INVALID_LENGTH'
@@ -124,6 +126,9 @@ export interface ParseOutcome {
   results: ValidationResult[];
   summary: ParseSummary;
   limitExceeded: boolean;
+  charLimitExceeded: boolean;
+  inputLength: number;
+  maxInputChars: number;
   maxIdentifiers: number;
   totalNonEmptyLines: number;
 }
@@ -133,7 +138,7 @@ export type StatusFilter = 'all' | ValidationStatus | 'duplicates';
 export interface StateCodeEntry {
   code: string;
   name: string;
-  status: 'current' | 'historical' | 'alternate';
+  status: 'current' | 'historical' | 'alternate' | 'uncorroborated';
   note?: string;
 }
 
@@ -141,4 +146,6 @@ export interface CompanyTypeEntry {
   code: string;
   label: string;
   description: string;
+  uncertainMeaning?: boolean;
+  note?: string;
 }

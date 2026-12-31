@@ -97,31 +97,37 @@ describe('validateCIN — independently researched real corporate records', () =
     expect(res.companyTypeLabel).toBe('One Person Company');
   });
 
-  it('supports all 12 documented company type codes and protects prototype keys', () => {
-    const codes = [
+  it('supports corroborated company type codes, flags disputed FLC, and protects prototype keys', () => {
+    const corroboratedCodes = [
       'PTC',
       'PLC',
       'OPC',
       'GOI',
       'SGC',
       'NPL',
-      'FLC',
       'FTC',
       'ULL',
       'ULT',
       'GAP',
       'GAT',
     ];
-    for (const code of codes) {
+    for (const code of corroboratedCodes) {
       const res = check(`U74999MH2020${code}123456`);
       expect(res.status).toBe('valid');
       expect(res.companyTypeCode).toBe(code);
     }
+
+    // FLC has conflicting secondary vs corporate-record interpretations
+    const flc = check('U63040DL1984FLC210663');
+    expect(flc.status).toBe('uncertain');
+    expect(flc.companyTypeCode).toBe('FLC');
+    expect(flc.issues.some((i) => i.code === 'CIN_DISPUTED_COMPANY_TYPE')).toBe(true);
+
     expect(lookupCompanyType('toString')).toBeNull();
     expect(lookupStateCode('constructor')).toBeNull();
   });
 
-  it('accepts historical and alternate state codes with informational notes', () => {
+  it('distinguishes corroborated historical codes from uncorroborated general abbreviations', () => {
     const dd = check('U74999DD2010PTC001234');
     expect(dd.status).toBe('valid');
     expect(dd.stateName).toBe('Daman and Diu');
@@ -146,13 +152,19 @@ describe('validateCIN — independently researched real corporate records', () =
     expect(check('U52322PB2004PTC027232').stateName).toBe('Punjab');
     expect(check('U40109PY1993SGC000876').stateName).toBe('Puducherry');
 
-    const od = check('U72900OD2022PTC001234');
-    expect(od.status).toBe('valid');
-    expect(od.stateName).toBe('Odisha');
-
-    const uk = check('U72900UK2022PTC001234');
-    expect(uk.status).toBe('valid');
-    expect(uk.stateName).toBe('Uttarakhand');
+    // Uncorroborated general/legacy abbreviations must surface as Needs review (uncertain)
+    for (const [code, expectedName] of [
+      ['CG', 'Chhattisgarh'],
+      ['OD', 'Odisha'],
+      ['UA', 'Uttarakhand'],
+      ['UK', 'Uttarakhand'],
+      ['UT', 'Uttarakhand'],
+    ] as const) {
+      const res = check(`U72900${code}2022PTC001234`);
+      expect(res.status).toBe('uncertain');
+      expect(res.stateName).toBe(expectedName);
+      expect(res.issues.some((i) => i.code === 'CIN_UNCORROBORATED_STATE_CODE')).toBe(true);
+    }
 
     const la = check('U72900LA2022PTC001234');
     expect(la.status).toBe('valid');

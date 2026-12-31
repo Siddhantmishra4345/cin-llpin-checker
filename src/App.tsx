@@ -47,7 +47,11 @@ export function App() {
     setExpandedLines(new Set());
     setPage(1);
 
-    if (parsed.limitExceeded) {
+    if (parsed.charLimitExceeded) {
+      setAnnouncement(
+        `Input size limit exceeded: ${parsed.inputLength} characters entered, maximum is ${parsed.maxInputChars}.`,
+      );
+    } else if (parsed.limitExceeded) {
       setAnnouncement(
         `Input limit exceeded: ${parsed.totalNonEmptyLines} identifiers entered, maximum is ${parsed.maxIdentifiers}.`,
       );
@@ -98,8 +102,15 @@ export function App() {
 
   function handleExportCsv() {
     if (!outcome || outcome.results.length === 0) return;
-    downloadResultsCsv(outcome.results);
-    setAnnouncement(`Exported ${outcome.results.length} results to CSV.`);
+    const filename = isStale
+      ? 'cin-llpin-validation-results-previous-run.csv'
+      : 'cin-llpin-validation-results.csv';
+    downloadResultsCsv(outcome.results, filename);
+    setAnnouncement(
+      isStale
+        ? `Exported ${outcome.results.length} results from the previous validation run to CSV.`
+        : `Exported ${outcome.results.length} results to CSV.`,
+    );
   }
 
   return (
@@ -117,6 +128,8 @@ export function App() {
             lineCount={lineCount}
             isStale={isStale}
             limitExceeded={outcome?.limitExceeded ?? false}
+            charLimitExceeded={outcome?.charLimitExceeded ?? false}
+            inputLength={outcome?.inputLength ?? 0}
             totalNonEmptyLines={outcome?.totalNonEmptyLines ?? 0}
             onChange={setInput}
             onCheck={handleCheck}
@@ -124,7 +137,10 @@ export function App() {
             onClear={handleClear}
           />
 
-          {outcome && !outcome.limitExceeded && outcome.summary.total > 0 ? (
+          {outcome &&
+          !outcome.limitExceeded &&
+          !outcome.charLimitExceeded &&
+          outcome.summary.total > 0 ? (
             <>
               <ResultsSummary
                 summary={outcome.summary}

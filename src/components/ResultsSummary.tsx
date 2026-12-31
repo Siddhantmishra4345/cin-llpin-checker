@@ -131,9 +131,18 @@ export function ResultsSummary({
             className="btn btn-secondary btn-sm"
             onClick={onExportCsv}
             disabled={summary.total === 0}
+            title={
+              isStale
+                ? 'Downloads results from your previous validation run (before recent edits).'
+                : 'Downloads all validation results from this run as CSV.'
+            }
           >
             <Download size={15} aria-hidden="true" />
-            {activeFilter === 'all' ? 'Export CSV' : 'Export CSV (all)'}
+            {isStale
+              ? 'Export CSV (previous run)'
+              : activeFilter === 'all'
+                ? 'Export CSV'
+                : 'Export CSV (all)'}
           </button>
         </div>
       </div>

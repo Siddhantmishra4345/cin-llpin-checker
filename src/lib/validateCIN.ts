@@ -79,14 +79,14 @@ export function validateCIN(
     return baseResult;
   }
 
-  // Avoid cascading offset errors when a 21-char CIN contains an unexpected hyphen.
-  if (value.includes('-')) {
+  // Avoid cascading offset errors when a 21-char CIN contains unexpected punctuation.
+  const unexpectedPunctuation = Array.from(new Set(value.match(/[-_./:,;\\]/g) ?? []));
+  if (unexpectedPunctuation.length > 0) {
     issues.push({
       code: 'CIN_UNEXPECTED_PUNCTUATION',
       severity: 'error',
       field: 'format',
-      message:
-        'CINs must contain only ASCII letters and digits with no hyphens (-). Remove punctuation only after verifying the original identifier.',
+      message: `CINs must contain only ASCII letters and digits with no punctuation (found: ${unexpectedPunctuation.map((ch) => `"${ch}"`).join(', ')}). Remove punctuation only after verifying the original identifier.`,
     });
     baseResult.status = deriveStatus(issues);
     return baseResult;
@@ -180,9 +180,18 @@ export function validateCIN(
     } else {
       baseResult.stateName = stateEntry.name;
       baseResult.stateNote = stateEntry.note ?? null;
-      stateStatusSeg = 'valid';
-      if (stateEntry.status === 'historical') {
+      if (stateEntry.status === 'uncorroborated') {
+        stateDecoded = `${stateEntry.name} (uncorroborated code)`;
+        stateStatusSeg = 'uncertain';
+        issues.push({
+          code: 'CIN_UNCORROBORATED_STATE_CODE',
+          severity: 'warning',
+          field: 'stateCode',
+          message: `${stateRaw} is a general/legacy abbreviation for ${stateEntry.name}, not independently corroborated as an MCA CIN code.${stateEntry.note ? ` ${stateEntry.note}` : ''} Verify directly on the MCA portal.`,
+        });
+      } else if (stateEntry.status === 'historical') {
         stateDecoded = `${stateEntry.name} (historical code)`;
+        stateStatusSeg = 'valid';
         issues.push({
           code: 'CIN_HISTORICAL_STATE_CODE',
           severity: 'info',
@@ -191,6 +200,7 @@ export function validateCIN(
         });
       } else if (stateEntry.status === 'alternate') {
         stateDecoded = `${stateEntry.name} (alternate code)`;
+        stateStatusSeg = 'valid';
         issues.push({
           code: 'CIN_ALTERNATE_STATE_CODE',
           severity: 'info',
@@ -199,6 +209,7 @@ export function validateCIN(
         });
       } else {
         stateDecoded = stateEntry.name;
+        stateStatusSeg = 'valid';
       }
     }
   }
@@ -280,7 +291,17 @@ export function validateCIN(
     } else {
       baseResult.companyTypeLabel = typeEntry.label;
       typeDecoded = typeEntry.label;
-      typeStatusSeg = 'valid';
+      if (typeEntry.uncertainMeaning) {
+        typeStatusSeg = 'uncertain';
+        issues.push({
+          code: 'CIN_DISPUTED_COMPANY_TYPE',
+          severity: 'warning',
+          field: 'companyType',
+          message: typeEntry.note ?? `Classification meaning for "${typeRaw}" is disputed across sources. Verify directly on the MCA portal.`,
+        });
+      } else {
+        typeStatusSeg = 'valid';
+      }
     }
   }
   segments.push({

@@ -41,8 +41,11 @@ export const COMPANY_TYPES: Readonly<Record<string, CompanyTypeEntry>> = {
   },
   FLC: {
     code: 'FLC',
-    label: 'Financial Lease Company (Public)',
-    description: 'Public company classified as a financial leasing company.',
+    label: 'Disputed / Needs Verification (FLC)',
+    description:
+      'Sources conflict on FLC: secondary Indian compliance guides describe it as "Financial Lease Company (Public)", while published corporate records (e.g. U63040DL1984FLC210663, American Express Foreign Exchange Services India Limited) and foreign-company docs associate FLC with foreign/public company classifications.',
+    uncertainMeaning: true,
+    note: 'Conflicting documentation: secondary guides cite "Financial Lease Company (Public)", whereas some corporate records and government references associate FLC with foreign/public company classifications (e.g. U63040DL1984FLC210663). Verify directly on the MCA portal.',
   },
   FTC: {
     code: 'FTC',

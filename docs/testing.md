@@ -8,15 +8,16 @@ This document records the actual automated tests, browser QA checks, independent
 
 | Check | Command | Result |
 | :--- | :--- | :--- |
-| Unit tests (Vitest) | `npm run test` | **4 test files passed, 42/42 tests passed** |
+| Unit tests (Vitest 4.1.12) | `npm run test` | **4 test files passed, 44/44 tests passed** (260 ms) |
 | Linting (ESLint + `typescript-eslint` strict) | `npm run lint` | **0 errors, 0 warnings** |
-| Type check & production build | `npm run build` (`tsc -b && vite build`) | **Succeeded cleanly** (`dist/assets/index-*.js` ~60.7 kB gzipped; CSS ~3.5 kB gzipped) |
+| Security audit (`npm audit`) | `npm audit` | **0 vulnerabilities** (after upgrading devDependency `vitest` from `2.1.9` → `4.1.12`) |
+| Type check & production build | `npm run build` (`tsc -b && vite build`) | **Succeeded in 780 ms** (`dist/assets/index-DQXeY1LG.js`: 201.11 kB, gzip 61.44 kB; CSS: 15.68 kB, gzip 3.50 kB) |
 
 ### Test Coverage (`tests/`)
 - **`tests/normalize.test.ts` (6 tests):** Unix/Windows/CR newlines, ASCII-only uppercasing (no Unicode case-folding), non-ASCII lookalike & zero-width char detection, outer trimming & raw-input preservation, blank-line handling, ASCII digit/letter checks.
 - **`tests/validateCIN.test.ts` (19 tests):** Verified corporate records (Reliance Industries, Bombay Dyeing `1879`, Google India, ONGC, NTPC, Gujarat State Electricity Corp., Uttarakhand `UR`, Chhattisgarh `CT`, Telangana `TG`, Odisha `OR`, Rainmatter Foundation `NPL`), leading zeros in NIC & registration numbers, all 12 documented company types, prototype-key safety, historical/alternate state codes (`DD`, `DN`, `TS`, `OD`, `UK`, `LA`), wrong length without cascading errors, invalid listing status, non-numeric NIC code, unknown state (`ZZ` → `uncertain`), unsupported company type (`XYZ` → `uncertain`), non-numeric/zero/future years, current year allowed, non-numeric registration number, multiple independent errors in one pass, Cyrillic lookalike rejection, and internal-whitespace rejection.
 - **`tests/validateLLPIN.test.ts` (7 tests):** Real-world LLPINs (`AAC-4362`, `AAB-9850`, lowercase `aba-2030`) with no fabricated metadata, missing hyphen (`AAA1234`), wrong prefix digits/length, wrong suffix letters/length, non-standard Unicode dash lookalike, multiple hyphens, and internal whitespace.
-- **`tests/parseAndExport.test.ts` (10 tests):** Empty and blank-only input, CRLF + original line numbers + duplicate tracking, HTML/script/formula/FCRN/200-char inputs, stray-hyphen CIN, `F-01234`, `AAA_1234`/`AAA/1234`, and short negative-number/date routing regression tests, 1,500-identifier and exact 5,000-identifier max-batch tests, `MAX_IDENTIFIERS` enforcement without truncation, CSV formula-injection neutralization (including whitespace-padded triggers), RFC 4180 quoting, and original/leading-zero/LLP metadata preservation.
+- **`tests/parseAndExport.test.ts` (12 tests):** Empty and blank-only input, CRLF + original line numbers + duplicate tracking, HTML/script/formula/FCRN/200-char inputs, stray-hyphen CIN, `F-01234`, `AAA_1234`/`AAA/1234`, CIN-shaped punctuation (`_`, `/`, `.`, `:`, multiple `-`) vs. arbitrary text/URLs/formulas, `MAX_INPUT_CHARS` (250,000) rejection without truncation, 1,500-identifier and exact 5,000-identifier max-batch tests, `MAX_IDENTIFIERS` enforcement without truncation, CSV formula-injection neutralization (including whitespace-padded triggers), RFC 4180 quoting, and original/leading-zero/LLP metadata preservation.
 
 ---
 
@@ -111,3 +112,35 @@ All 12 functional/accessibility checks were executed in a live browser against t
 ### Final 5,000-identifier & 5,001-identifier Verification
 - **Engine benchmark (Node):** `parseIdentifiers` parsed **5,000** mixed identifiers in **25.26 ms**; `buildResultsCsv` generated **1,123,804 bytes** in **8.80 ms**; LLPIN metadata leak check passed (**0 leaks**).
 - **Live browser verification:** Validated 5,000 mixed identifiers in **876 ms** (`Page 1 of 50`, filter `Unsupported / review` → `1,250` rows / `Page 1 of 13`), exported `cin-llpin-validation-results_1.csv` (`1,151,479 bytes`), and verified 5,001 identifiers trigger the red `"Input limit exceeded"` alert with no results rendered and zero truncation.
+
+---
+
+## 5. External Review Targeted Corrections
+
+### Issue 11: Conflicting `FLC` company-type definition
+- **Problem:** `FLC` was previously labelled unconditionally as `"Financial Lease Company (Public)"`, matching secondary compliance blogs, even though a published corporate record (`U63040DL1984FLC210663`, *American Express Foreign Exchange Services India Limited*) is not a financial leasing company and foreign-company documentation creates conflicting interpretations.
+- **Fix:** Marked `FLC` with `uncertainMeaning: true` in `src/data/companyTypes.ts` and emitted `CIN_DISPUTED_COMPANY_TYPE` (`warning` → `Needs review`) in `src/lib/validateCIN.ts`, explicitly communicating the conflict.
+- **Regression test:** Updated `tests/validateCIN.test.ts` to assert `U63040DL1984FLC210663` returns `uncertain` with `CIN_DISPUTED_COMPANY_TYPE`.
+
+### Issue 12: General/legacy abbreviations (`CG`, `OD`, `UA`, `UK`, `UT`) treated as `valid`
+- **Problem:** `CG`, `OD`, `UA`, `UK`, and `UT` were accepted as `valid` with informational notes even though no live corporate CIN records using those codes were retrieved during research (corroborated records use `CT`, `OR`, and `UR`).
+- **Fix:** Added `status: 'uncorroborated'` on `StateCodeEntry` and emitted `CIN_UNCORROBORATED_STATE_CODE` (`warning` → `Needs review`) while keeping the decoded state name visible for context.
+- **Regression test:** Updated `tests/validateCIN.test.ts` to verify all five return `uncertain` with `CIN_UNCORROBORATED_STATE_CODE`.
+
+### Issue 13: CIN-shaped strings with stray punctuation (`_`, `/`, `.`, `:`) fell through to generic error
+- **Problem:** Only `-` was accepted in near-CIN routing, so `L17110_MH1973PLC01978` or `L17110/MH1973PLC01978` returned a generic `UNSUPPORTED_IDENTIFIER`.
+- **Fix:** Extended `classifyIdentifier()` in `src/lib/parseIdentifiers.ts` with a conservative prefix check (`CIN_LIKE_PREFIX_REGEX`), max 2 punctuation characters, and exclusions for `<`, `>`, `://`, `//`, and formula prefixes (`=`, `+`, `@`). Extended `CIN_UNEXPECTED_PUNCTUATION` detection in `src/lib/validateCIN.ts` to name every offending character.
+- **Regression test:** Added test in `tests/parseAndExport.test.ts` covering `_`, `/`, `.`, `:`, double `-`, plus non-CIN negatives (`HELLO_WORLD_123456789`, `https://example.com/a`, `=SUM(A1:A10)+SUM(B1:B)`).
+
+### Issue 14: No overall input character cap
+- **Problem:** A single extremely long pasted line or multi-megabyte payload bypassed the 5,000-line limit.
+- **Fix:** Added `MAX_INPUT_CHARS = 250_000` checked *before* line splitting/normalization in `src/lib/parseIdentifiers.ts` (and short-circuited in `countNonEmptyLines`), with a clear red alert banner in `IdentifierInput.tsx` and zero silent truncation (no HTML `maxLength`).
+- **Regression test:** Added test in `tests/parseAndExport.test.ts` verifying `MAX_INPUT_CHARS + 1` rejects instantaneously with `charLimitExceeded: true`.
+
+### Issue 15: Stale CSV export label & filename after editing input
+- **Problem:** When input was edited after validation, the export button still read `Export CSV`, risking accidental download of outdated results.
+- **Fix:** Changed button label to `Export CSV (previous run)` with an explicit tooltip, updated the stale warning banner to mention both results and CSV export, and appended `-previous-run` to the downloaded filename when `isStale` is true.
+
+### Issue 16: `devDependencies` advisories in `vitest@2.1.9`
+- **Problem:** `npm audit` reported 6 advisories (3 moderate, 3 critical), all in `devDependencies` (`vitest@2.1.9`, `@vitest/mocker`, `tinypool`, `vite-node`, `esbuild@0.21`); `npm audit --omit=dev` already reported `0 vulnerabilities`.
+- **Fix:** Upgraded `vitest` directly to `^4.1.12` (compatible with `vite@6.4.6` and Node `>=20`, without `--force`). Re-running `npm audit` now reports **`found 0 vulnerabilities`**.

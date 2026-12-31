@@ -38,14 +38,15 @@ The following 12 three-letter codes are consistently corroborated across multipl
 | `GOI` | Central Government Company (Government of India) | `L74899DL1993GOI054155` (ONGC); `L40101DL1975GOI007966` (NTPC) |
 | `SGC` | State Government Company | `U40100GJ1993SGC019988` (Gujarat State Electricity Corp.) |
 | `NPL` | Not-for-Profit License Company (Section 8 / former Section 25) | `U72900KA2016NPL093525` (Rainmatter Foundation) |
-| `FLC` | Financial Lease Company (Public) | Multiple Indian corporate-law guides |
+| `FLC` | **Disputed / Needs Verification** — secondary guides say "Financial Lease Company (Public)", while corporate records & foreign-company docs associate it with foreign/public classifications | `U63040DL1984FLC210663` (American Express Foreign Exchange Services India Limited — FX/travel, not financial leasing) |
 | `FTC` | Subsidiary of a Foreign Company (Private) | Multiple Indian corporate-law guides |
 | `ULL` | Public Company with Unlimited Liability | Multiple Indian corporate-law guides |
 | `ULT` | Private Company with Unlimited Liability | Multiple Indian corporate-law guides |
 | `GAP` | General Association — Public (Limited by Guarantee) | Multiple Indian corporate-law guides |
 | `GAT` | General Association — Private (Limited by Guarantee) | Multiple Indian corporate-law guides |
 
-### Notable nuance & excluded uncorroborated codes
+### Notable nuances, conflicting `FLC` definition & excluded uncorroborated codes
+- **Conflict on `FLC`:** Multiple secondary compliance websites (`taxguru.in`, `capreetiaggarwal.com`, `incorpx.io`, `muds.co.in`) repeat `"Financial Lease Company (Public)"` without linking to an official MCA code table. However, at least one real corporate record carrying `FLC` is **`U63040DL1984FLC210663`** (*American Express Foreign Exchange Services India Limited*, travel/foreign-exchange activities, not financial leasing), and foreign-company guidance often pairs `FLC` with `FTC` (private foreign subsidiary). Because primary official MCA PDF documentation was not directly accessible to conclusively resolve the conflict, `FLC` is flagged as **`uncertain` (`Needs review`)** in `src/data/companyTypes.ts` with a warning describing both interpretations.
 - Foreign-owned Indian subsidiaries do **not** always carry `FTC` — for example, Microsoft Corporation (India) Private Limited (`U74899DL1988PTC032549`), Google India Private Limited (`U72900KA2003PTC033028`), and Amazon Seller Services Private Limited (`U73100KA2010PTC053234`) all carry `PTC`.
 - Nidhi and Producer companies typically appear under `PLC` or `PTC` in published guides. One source (`legaljini.com`) mentioned `PLN` for public Nidhi companies, but no corroborating MCA specification or live corporate record was found during this session. `PLN` is therefore **excluded** from the recognized map; if entered, it is surfaced as `uncertain` (`Unsupported / review`) rather than silently accepted or falsely marked malformed.
 
@@ -58,9 +59,9 @@ Checking real corporate records caught several critical differences between mode
 
 | State / UT | Corroborated in real CINs | Historical / Alternate codes cited in guides | Real Example |
 | :--- | :--- | :--- | :--- |
-| Chhattisgarh | **`CT`** | `CG` (alternate) | `U40108CT2003SGC015820` (CSPTCL); `U72900CT2019PTC009553` (Caxial Technologies) |
-| Uttarakhand | **`UR`** | `UA` (historical), `UK` / `UT` (alternate) | `U40109UR2001SGC025867` (Uttarakhand Power Corp. Ltd.) |
-| Odisha | **`OR`** | `OD` (alternate post-2011 renaming) | `U40102OR2004SGC007553` (OPTCL); `U13100OR1956SGC000313` (OMC) |
+| Chhattisgarh | **`CT`** | `CG` (uncorroborated general abbreviation) | `U40108CT2003SGC015820` (CSPTCL); `U72900CT2019PTC009553` (Caxial Technologies) |
+| Uttarakhand | **`UR`** | `UA`, `UK`, `UT` (uncorroborated abbreviations) | `U40109UR2001SGC025867` (Uttarakhand Power Corp. Ltd.) |
+| Odisha | **`OR`** | `OD` (uncorroborated post-2011 abbreviation) | `U40102OR2004SGC007553` (OPTCL); `U13100OR1956SGC000313` (OMC) |
 | Telangana | **`TG`**, **`TS`** | Both corroborated in real records | `U65923TG2014SGC095085` (Telangana Power Finance Corp.); `U72900TG2021PTC158040`; `U62090TS2024PTC181435` (Little Odisha Technologies, 2024) |
 | Daman & Diu / Dadra & Nagar Haveli | `DD`, `DN` (historical) | Merged into a single UT effective Jan 2020 (`ddd.gov.in`); legacy CINs retain `DD` and `DN`. | — |
 | Andhra Pradesh | `AP` | Also covers pre-2014 undivided AP registrations. | — |
@@ -78,7 +79,10 @@ Checking real corporate records caught several critical differences between mode
 - **Tripura (`TR`):** `U23201TR1990SGC003451` (Tripura Natural Gas Co. Ltd)
 
 ### Standard current codes included in `src/data/stateCodes.ts`
-`AN`, `AP`, `AR`, `AS`, `BR`, `CH`, `CT`, `DL`, `GA`, `GJ`, `HP`, `HR`, `JH`, `JK`, `KA`, `KL`, `LA`, `LD`, `MH`, `ML`, `MN`, `MP`, `MZ`, `NL`, `PB`, `PY`, `RJ`, `SK`, `TG`, `TN`, `TR`, `UP`, `UR`, `WB` (plus historical/alternate codes `CG`, `DD`, `DN`, `OD`, `OR`, `TS`, `UA`, `UK`, `UT` with clear informational notes).
+`AN`, `AP`, `AR`, `AS`, `BR`, `CH`, `CT`, `DL`, `GA`, `GJ`, `HP`, `HR`, `JH`, `JK`, `KA`, `KL`, `LA`, `LD`, `MH`, `ML`, `MN`, `MP`, `MZ`, `NL`, `PB`, `PY`, `RJ`, `SK`, `TG`, `TN`, `TR`, `TS`, `UP`, `UR`, `WB` (plus corroborated/legacy codes `DD`, `DN`, `OR` with informational notes).
+
+### Uncorroborated general/legacy state abbreviations (`Needs review`)
+`CG`, `OD`, `UA`, `UK`, and `UT` are cited in secondary state-code guides, but no matching live corporate CIN records were retrieved across our searches (corroborated records instead returned `CT`, `OR`, and `UR`). To avoid falsely treating general state abbreviations as confirmed MCA CIN codes, these five entries carry `status: 'uncorroborated'` and produce an **`uncertain` (`Needs review`)** result with the corresponding state name and verification note.
 
 ### Conflicting / uncorroborated claims intentionally excluded
 Isolated third-party blog posts (`companysregistration.com`, `falconebiz.com`) listed sub-jurisdiction aliases such as `PN`, `TZ`, `DC`, `WR`, `ME`, `MR`, `PD`, `PJ`, and `MG`. Because no corroborating live corporate records were retrieved for these aliases across either research pass, they are **not** hard-coded as valid. If entered by a user, the validator flags them as **`uncertain` (`Needs review`)** so reviewers can verify them directly against MCA master data.

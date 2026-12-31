@@ -4,7 +4,11 @@ import {
   escapeCsvField,
   neutralizeCsvCell,
 } from '../src/lib/exportCSV';
-import { MAX_IDENTIFIERS, parseIdentifiers } from '../src/lib/parseIdentifiers';
+import {
+  MAX_IDENTIFIERS,
+  MAX_INPUT_CHARS,
+  parseIdentifiers,
+} from '../src/lib/parseIdentifiers';
 
 describe('parseIdentifiers — bulk processing', () => {
   it('handles empty input and blank lines gracefully', () => {
@@ -130,6 +134,46 @@ describe('parseIdentifiers — bulk processing', () => {
     expect(outcome.summary.valid).toBe(1500);
     expect(outcome.summary.duplicates).toBe(1498);
     expect(elapsedMs).toBeLessThan(1000);
+  });
+
+  it('routes CIN-shaped strings with unexpected punctuation without misclassifying arbitrary text', () => {
+    const outcome = parseIdentifiers(
+      [
+        'L17110_MH1973PLC01978',
+        'L17110/MH1973PLC01978',
+        'L17110.MH1973PLC01978',
+        'L17110:MH1973PLC01978',
+        'U72900-KA-2003PTC0330',
+        'HELLO_WORLD_123456789',
+        'https://example.com/a',
+        '=SUM(A1:A10)+SUM(B1:B)',
+      ].join('\n'),
+      { currentYear: 2026 },
+    );
+
+    for (let i = 0; i < 5; i += 1) {
+      expect(outcome.results[i]?.entityKind).toBe('company');
+      expect(outcome.results[i]?.status).toBe('invalid');
+      expect(outcome.results[i]?.issues[0]?.code).toBe('CIN_UNEXPECTED_PUNCTUATION');
+    }
+
+    for (let i = 5; i < 8; i += 1) {
+      expect(outcome.results[i]?.entityKind).toBe('unknown');
+      expect(outcome.results[i]?.issues[0]?.code).toBe('UNSUPPORTED_IDENTIFIER');
+    }
+  });
+
+  it('refuses oversized character payloads without truncating', () => {
+    const giantLine = 'A'.repeat(MAX_INPUT_CHARS + 1);
+    const start = performance.now();
+    const outcome = parseIdentifiers(giantLine, { currentYear: 2026 });
+    const elapsedMs = performance.now() - start;
+
+    expect(outcome.charLimitExceeded).toBe(true);
+    expect(outcome.limitExceeded).toBe(false);
+    expect(outcome.inputLength).toBe(MAX_INPUT_CHARS + 1);
+    expect(outcome.results).toHaveLength(0);
+    expect(elapsedMs).toBeLessThan(100);
   });
 
   it('refuses oversized batches instead of silently truncating', () => {

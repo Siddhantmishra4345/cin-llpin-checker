@@ -20,17 +20,28 @@ import { validateLLPIN } from './validateLLPIN';
  */
 export const MAX_IDENTIFIERS = 5000;
 
+/**
+ * Maximum total character length accepted across the entire pasted input.
+ * 5,000 standard 21-character CINs plus newlines total ~110,000 characters, so
+ * 250,000 leaves generous headroom while blocking multi-megabyte pastes or giant
+ * single lines from stalling the browser. Never silently truncated.
+ */
+export const MAX_INPUT_CHARS = 250_000;
+
 const UNICODE_DASH_REGEX = /[\u2010-\u2015\u2212]/;
 const LLPIN_ALT_SEPARATOR_REGEX = /^[A-Z]{3}[_/.\u2010-\u2015\u2212][0-9]{4}$/;
 const LLPIN_NO_HYPHEN_SHAPE = /^[A-Z0-9]{7}$/;
 const LLPIN_LIKE_NO_HYPHEN = /^[A-Z]{2,4}[0-9]{3,5}$/;
 const FCRN_LIKE = /^F-?[0-9]{4,7}$/;
+const CIN_PUNCTUATION_REGEX = /[-_./:,;\\]/g;
+const CIN_LIKE_PREFIX_REGEX = /^[LU][0-9]{3,5}|^[A-Z][0-9]{4,5}[A-Z]{2}/;
 
 type IdentifierRoute = 'cin' | 'llpin' | 'unknown';
 
 /**
  * Classifies a normalized line into CIN, LLPIN, or unsupported identifier.
- * Keeps routing deterministic and readable without masking malformed inputs.
+ * Keeps routing deterministic and readable without masking malformed inputs or
+ * misclassifying arbitrary text, URLs, HTML, or spreadsheet formulas as CINs.
  */
 export function classifyIdentifier(normalized: NormalizedLine): IdentifierRoute {
   const value = normalized.normalizedInput;
@@ -43,17 +54,30 @@ export function classifyIdentifier(normalized: NormalizedLine): IdentifierRoute 
     return 'unknown';
   }
 
-  // Near-CIN length strings (18–24 chars) without HTML angle brackets route to CIN
-  // validation even if a stray hyphen is present (e.g. L17110-MH1973PLC01978).
+  // Near-CIN length strings (18–24 chars) without markup/URL/formula characters.
   if (
     charLength >= 18 &&
     charLength <= 24 &&
     !value.includes('<') &&
     !value.includes('>') &&
-    (isAsciiAlphanumeric(compactWithoutSpaces.replace(/-/g, '')) ||
-      normalized.nonAsciiChars.length > 0)
+    !value.includes('://') &&
+    !value.includes('//') &&
+    !/^[=+@]/.test(value)
   ) {
-    return 'cin';
+    const punctuationMatches = value.match(CIN_PUNCTUATION_REGEX) ?? [];
+    if (punctuationMatches.length === 0) {
+      if (isAsciiAlphanumeric(compactWithoutSpaces) || normalized.nonAsciiChars.length > 0) {
+        return 'cin';
+      }
+    } else if (punctuationMatches.length <= 2) {
+      const stripped = compactWithoutSpaces.replace(CIN_PUNCTUATION_REGEX, '');
+      if (
+        (isAsciiAlphanumeric(stripped) || normalized.nonAsciiChars.length > 0) &&
+        CIN_LIKE_PREFIX_REGEX.test(stripped)
+      ) {
+        return 'cin';
+      }
+    }
   }
 
   // LLPIN-shaped with a non-hyphen separator (e.g. AAA–1234, AAA_1234, AAA/1234).
@@ -154,6 +178,9 @@ function buildUnknownResult(normalized: NormalizedLine): ValidationResult {
  * Counts non-blank lines quickly for live input feedback without running full validation.
  */
 export function countNonEmptyLines(input: string): number {
+  if (input.length === 0 || input.length > MAX_INPUT_CHARS) {
+    return 0;
+  }
   const lines = splitLines(input);
   let count = 0;
   for (let i = 0; i < lines.length; i += 1) {
@@ -167,14 +194,42 @@ export function countNonEmptyLines(input: string): number {
 /**
  * Parses and validates a multiline batch of CINs and LLPINs in input order.
  * Preserves original line numbers, tracks duplicates consistently by normalized
- * value, ignores blank lines, and enforces MAX_IDENTIFIERS without truncating.
+ * value, ignores blank lines, and enforces both MAX_INPUT_CHARS and
+ * MAX_IDENTIFIERS without truncating.
  */
 export function parseIdentifiers(
   input: string,
-  options?: { currentYear?: number; maxIdentifiers?: number },
+  options?: { currentYear?: number; maxIdentifiers?: number; maxInputChars?: number },
 ): ParseOutcome {
   const currentYear = options?.currentYear ?? new Date().getFullYear();
   const maxIdentifiers = options?.maxIdentifiers ?? MAX_IDENTIFIERS;
+  const maxInputChars = options?.maxInputChars ?? MAX_INPUT_CHARS;
+  const inputLength = input.length;
+
+  // Reject excessively large payloads before splitting or scanning lines.
+  if (inputLength > maxInputChars) {
+    return {
+      results: [],
+      summary: {
+        total: 0,
+        valid: 0,
+        uncertain: 0,
+        invalid: 0,
+        duplicates: 0,
+        companies: 0,
+        llps: 0,
+        unknown: 0,
+        blankLinesIgnored: 0,
+      },
+      limitExceeded: false,
+      charLimitExceeded: true,
+      inputLength,
+      maxInputChars,
+      maxIdentifiers,
+      totalNonEmptyLines: 0,
+    };
+  }
+
   const rawLines = splitLines(input);
 
   const nonEmptyNormalized: NormalizedLine[] = [];
@@ -206,6 +261,9 @@ export function parseIdentifiers(
         blankLinesIgnored,
       },
       limitExceeded: true,
+      charLimitExceeded: false,
+      inputLength,
+      maxInputChars,
       maxIdentifiers,
       totalNonEmptyLines,
     };
@@ -271,6 +329,9 @@ export function parseIdentifiers(
     results,
     summary,
     limitExceeded: false,
+    charLimitExceeded: false,
+    inputLength,
+    maxInputChars,
     maxIdentifiers,
     totalNonEmptyLines,
   };

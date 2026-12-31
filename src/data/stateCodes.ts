@@ -4,16 +4,18 @@ import type { StateCodeEntry } from '../types/identifier';
  * MCA CIN state and union territory codes (positions 7–8).
  *
  * Categorization:
- * - `current`: Active or corroborated primary codes used in MCA master data.
- * - `historical`: Legacy codes still present on existing incorporated companies
- *   (e.g., OR for Odisha, UR/UA for Uttarakhand, DD/DN prior to the 2020 UT merger).
- * - `alternate`: Variant abbreviations cited in government/secondary documentation
- *   alongside another corroborated MCA code (e.g., OD vs OR, CG vs CT, TS vs TG, UK/UT vs UR).
+ * - `current`: Active or corroborated primary codes verified in published MCA records.
+ * - `historical`: Legacy codes corroborated in real existing company CINs
+ *   (e.g., OR for Odisha) or retired UT codes retained on legacy registrations (DD/DN).
+ * - `alternate`: Corroborated alternate code (retained only when backed by evidence).
+ * - `uncorroborated`: General or legacy state abbreviation cited in secondary guides
+ *   (CG, OD, UA, UK, UT) without an independently corroborated live MCA CIN retrieved
+ *   in our research. Displayed with the state name for convenience, but flagged as
+ *   `uncertain` ("Needs review") instead of `valid`.
  *
  * Uncorroborated sub-jurisdiction aliases mentioned only in isolated third-party
- * blogs (such as PN, TZ, PD, DC, WR, ME, MR) are intentionally omitted here and
- * documented in docs/research.md. If encountered, they are surfaced as `uncertain`
- * rather than silently accepted or falsely rejected as malformed.
+ * blogs (such as PN, TZ, PD, DC, WR, ME, MR, PJ, MG) are omitted here and
+ * documented in docs/research.md. If encountered, they are surfaced as `uncertain`.
  */
 export const STATE_CODES: Readonly<Record<string, StateCodeEntry>> = {
   AN: { code: 'AN', name: 'Andaman and Nicobar Islands', status: 'current' },
@@ -34,8 +36,8 @@ export const STATE_CODES: Readonly<Record<string, StateCodeEntry>> = {
   CG: {
     code: 'CG',
     name: 'Chhattisgarh',
-    status: 'alternate',
-    note: 'Common Chhattisgarh abbreviation; verified MCA records also use CT.',
+    status: 'uncorroborated',
+    note: 'General Chhattisgarh abbreviation cited in secondary guides, not independently corroborated in retrieved MCA CIN records (verified records use CT).',
   },
   CH: { code: 'CH', name: 'Chandigarh', status: 'current' },
   CT: {
@@ -101,8 +103,8 @@ export const STATE_CODES: Readonly<Record<string, StateCodeEntry>> = {
   OD: {
     code: 'OD',
     name: 'Odisha',
-    status: 'alternate',
-    note: 'Modern state abbreviation used after the 2011 renaming; legacy/existing MCA records also use OR.',
+    status: 'uncorroborated',
+    note: 'General Odisha abbreviation adopted after the 2011 renaming, not independently corroborated in retrieved MCA CIN records (verified records use OR).',
   },
   OR: {
     code: 'OR',
@@ -146,14 +148,14 @@ export const STATE_CODES: Readonly<Record<string, StateCodeEntry>> = {
   UA: {
     code: 'UA',
     name: 'Uttarakhand',
-    status: 'historical',
-    note: 'Legacy code (formerly Uttaranchal); published MCA records also use UR.',
+    status: 'uncorroborated',
+    note: 'Legacy Uttaranchal abbreviation cited in secondary guides, not independently corroborated in retrieved MCA CIN records (verified records use UR).',
   },
   UK: {
     code: 'UK',
     name: 'Uttarakhand',
-    status: 'alternate',
-    note: 'Standard abbreviation cited in secondary guides; published MCA records also use UR.',
+    status: 'uncorroborated',
+    note: 'General Uttarakhand abbreviation cited in secondary guides, not independently corroborated in retrieved MCA CIN records (verified records use UR).',
   },
   UP: { code: 'UP', name: 'Uttar Pradesh', status: 'current' },
   UR: {
@@ -165,8 +167,8 @@ export const STATE_CODES: Readonly<Record<string, StateCodeEntry>> = {
   UT: {
     code: 'UT',
     name: 'Uttarakhand',
-    status: 'alternate',
-    note: 'Alternate Uttarakhand code cited in some MCA state-code guides; UR also appears in records.',
+    status: 'uncorroborated',
+    note: 'Alternate Uttarakhand abbreviation cited in secondary guides, not independently corroborated in retrieved MCA CIN records (verified records use UR).',
   },
   WB: { code: 'WB', name: 'West Bengal', status: 'current' },
 };
