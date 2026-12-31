@@ -48,7 +48,7 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, monospace;
 
-  --max-width: 1200px;
+  --max-width: 1320px;
 }
 
 *,
@@ -594,7 +594,7 @@ select {
   font-weight: 500;
 }
 
-/* Results desktop table */
+/* Results desktop table (1024px+ so tablets never clip columns) */
 .results-panel {
   padding: 0;
   overflow: hidden;
@@ -605,7 +605,7 @@ select {
   overflow-x: auto;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .desktop-table-wrap {
     display: block;
   }
@@ -631,7 +631,7 @@ select {
 }
 
 .results-table td {
-  padding: 12px;
+  padding: 11px 10px;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: top;
   color: var(--text-primary);
@@ -673,9 +673,14 @@ select {
 
 .id-cell-primary {
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   font-weight: 500;
   word-break: break-all;
+}
+
+.id-cell-primary.is-compact {
+  white-space: nowrap;
+  word-break: normal;
 }
 
 .id-cell-meta {
@@ -810,15 +815,23 @@ select {
   word-break: break-all;
 }
 
-/* Mobile cards */
+/* Mobile & tablet cards (single column on phone, 2-column grid on tablet) */
 .mobile-cards {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 10px;
   padding: 12px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 680px) {
+  .mobile-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px;
+  }
+}
+
+@media (min-width: 1024px) {
   .mobile-cards {
     display: none;
   }
@@ -836,7 +849,13 @@ select {
 
 .card-top {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-header-row {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
@@ -846,17 +865,23 @@ select {
 }
 
 .card-line {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  font-weight: 500;
   color: var(--text-muted);
-  margin-bottom: 2px;
 }
 
 .card-id {
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   color: var(--text-primary);
   word-break: break-all;
+}
+
+.card-id.is-compact {
+  white-space: nowrap;
+  word-break: normal;
+  font-size: 0.82rem;
 }
 
 .card-badges {

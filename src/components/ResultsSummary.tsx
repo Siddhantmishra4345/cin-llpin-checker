@@ -133,7 +133,7 @@ export function ResultsSummary({
             disabled={summary.total === 0}
           >
             <Download size={15} aria-hidden="true" />
-            Export CSV
+            {activeFilter === 'all' ? 'Export CSV' : 'Export CSV (all)'}
           </button>
         </div>
       </div>

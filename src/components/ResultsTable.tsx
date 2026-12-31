@@ -65,29 +65,36 @@ export function ResultsTable({
             {results.map((result) => {
               const isExpanded = expandedLines.has(result.lineNumber);
               const detailId = `row-detail-${result.lineNumber}`;
+              const hasBreakdown =
+                result.segments.length > 0 || result.wasTrimmed || result.wasUppercased;
+              const isCompactId = result.normalizedInput.length <= 24;
 
               return (
                 <Fragment key={result.lineNumber}>
                   <tr className={`result-row${isExpanded ? ' expanded' : ''}`}>
                     <td>
-                      <button
-                        type="button"
-                        className="expand-btn"
-                        aria-expanded={isExpanded}
-                        aria-controls={detailId}
-                        aria-label={`${isExpanded ? 'Collapse' : 'Expand'} breakdown for line ${result.lineNumber}`}
-                        onClick={() => onToggleExpand(result.lineNumber)}
-                      >
-                        {isExpanded ? (
-                          <ChevronUp size={16} aria-hidden="true" />
-                        ) : (
-                          <ChevronDown size={16} aria-hidden="true" />
-                        )}
-                      </button>
+                      {hasBreakdown && (
+                        <button
+                          type="button"
+                          className="expand-btn"
+                          aria-expanded={isExpanded}
+                          aria-controls={detailId}
+                          aria-label={`${isExpanded ? 'Collapse' : 'Expand'} breakdown for line ${result.lineNumber}`}
+                          onClick={() => onToggleExpand(result.lineNumber)}
+                        >
+                          {isExpanded ? (
+                            <ChevronUp size={16} aria-hidden="true" />
+                          ) : (
+                            <ChevronDown size={16} aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
                     </td>
                     <td className="tabular">{result.lineNumber}</td>
                     <td>
-                      <div className="id-cell-primary">{result.normalizedInput}</div>
+                      <div className={`id-cell-primary${isCompactId ? ' is-compact' : ''}`}>
+                        {result.normalizedInput}
+                      </div>
                       {(result.isDuplicate || result.wasUppercased || result.wasTrimmed) && (
                         <div className="id-cell-meta">
                           {result.isDuplicate && (

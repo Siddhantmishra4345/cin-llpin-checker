@@ -34,12 +34,28 @@ type IdentifierRoute = 'cin' | 'llpin' | 'unknown';
 export function classifyIdentifier(normalized: NormalizedLine): IdentifierRoute {
   const value = normalized.normalizedInput;
   const charLength = Array.from(value).length;
+  const compactWithoutSpaces = value.replace(/\s+/g, '');
 
-  // Contains an ASCII hyphen or looks like an LLPIN with a Unicode dash at index 3.
+  // Near-CIN length strings (18–24 chars) without HTML angle brackets route to CIN
+  // validation even if a stray hyphen is present (e.g. L17110-MH1973PLC01978).
+  if (
+    charLength >= 18 &&
+    charLength <= 24 &&
+    !value.includes('<') &&
+    !value.includes('>') &&
+    (isAsciiAlphanumeric(compactWithoutSpaces.replace(/-/g, '')) ||
+      normalized.nonAsciiChars.length > 0)
+  ) {
+    return 'cin';
+  }
+
+  // Contains an ASCII hyphen: route LLPIN-like candidates only (avoid routing
+  // tiny negative numbers like "-10", dates like "2026-01-01", or HTML snippets).
   if (value.includes('-')) {
-    // Only route hyphenated strings to LLPIN if they look reasonably close to LLPIN
-    // (avoid routing sentences or HTML snippets like "<script>a-b</script>").
-    if (/^[A-Za-z0-9-]+$/.test(value) || charLength <= 12) {
+    const looksLikeDate = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    const hasLetter = /[A-Z]/.test(value);
+    const isSimpleChars = /^[A-Z0-9\s-]+$/.test(value);
+    if (!looksLikeDate && isSimpleChars && charLength >= 6 && charLength <= 12 && (hasLetter || charLength >= 7)) {
       return 'llpin';
     }
     return 'unknown';
@@ -57,24 +73,6 @@ export function classifyIdentifier(normalized: NormalizedLine): IdentifierRoute 
   // Foreign Company Registration Number (FCRN) like F01234 or F-01234 — unsupported.
   if (FCRN_LIKE.test(value)) {
     return 'unknown';
-  }
-
-  // Exact 21 characters (including strings with non-ASCII lookalikes or internal spaces
-  // that look CIN-shaped) route to CIN validation for precise segment/character errors.
-  if (charLength === 21) {
-    return 'cin';
-  }
-
-  // Near-miss lengths without punctuation are likely mistyped CINs (e.g. 20 or 22 chars).
-  const compactWithoutSpaces = value.replace(/\s+/g, '');
-  if (
-    charLength >= 18 &&
-    charLength <= 24 &&
-    (isAsciiAlphanumeric(compactWithoutSpaces) || normalized.nonAsciiChars.length > 0) &&
-    !value.includes('<') &&
-    !value.includes('>')
-  ) {
-    return 'cin';
   }
 
   return 'unknown';

@@ -60,6 +60,25 @@ describe('parseIdentifiers — bulk processing', () => {
     expect(outcome.results[3]?.issues[0]?.code).toBe('UNSUPPORTED_IDENTIFIER');
   });
 
+  it('routes stray-hyphen CINs to CIN validation and tiny negative numbers to unknown', () => {
+    const outcome = parseIdentifiers(
+      ['L17110-MH1973PLC01978', '-10', '2026-01-01'].join('\n'),
+      { currentYear: 2026 },
+    );
+
+    expect(outcome.results[0]?.entityKind).toBe('company');
+    expect(outcome.results[0]?.status).toBe('invalid');
+    expect(outcome.results[0]?.issues.some((i) => i.code === 'CIN_INVALID_STATE_FORMAT')).toBe(
+      true,
+    );
+
+    expect(outcome.results[1]?.entityKind).toBe('unknown');
+    expect(outcome.results[1]?.issues[0]?.code).toBe('UNSUPPORTED_IDENTIFIER');
+
+    expect(outcome.results[2]?.entityKind).toBe('unknown');
+    expect(outcome.results[2]?.issues[0]?.code).toBe('UNSUPPORTED_IDENTIFIER');
+  });
+
   it('processes 1,500 identifiers efficiently without losing order', () => {
     const lines = Array.from({ length: 1500 }, (_, i) =>
       i % 2 === 0 ? 'L17110MH1973PLC019786' : 'AAC-4362',

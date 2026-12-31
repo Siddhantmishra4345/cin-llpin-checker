@@ -16,15 +16,18 @@ interface ResultCardProps {
 
 export function ResultCard({ result, isExpanded, onToggleExpand }: ResultCardProps) {
   const detailsId = `card-details-${result.lineNumber}`;
+  const isCompactId = result.normalizedInput.length <= 24;
 
   return (
     <article className="result-card" aria-label={`Line ${result.lineNumber}: ${result.normalizedInput}`}>
       <div className="card-top">
-        <div className="card-id-wrap">
+        <div className="card-header-row">
           <div className="card-line tabular">Line {result.lineNumber}</div>
-          <div className="card-id">{result.normalizedInput}</div>
+          <StatusBadge status={result.status} />
         </div>
-        <StatusBadge status={result.status} />
+        <div className={`card-id${isCompactId ? ' is-compact' : ''}`}>
+          {result.normalizedInput}
+        </div>
       </div>
 
       <div className="card-badges">
