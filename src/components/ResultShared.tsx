@@ -12,9 +12,12 @@ export function StatusBadge({ status }: { status: ValidationStatus }) {
   }
   if (status === 'uncertain') {
     return (
-      <span className="badge badge-uncertain">
+      <span
+        className="badge badge-uncertain"
+        title="Format structure is valid, but contains an unrecognized state or company type code — verify on the MCA portal."
+      >
         <AlertTriangle size={13} aria-hidden="true" />
-        Review
+        Needs review
       </span>
     );
   }

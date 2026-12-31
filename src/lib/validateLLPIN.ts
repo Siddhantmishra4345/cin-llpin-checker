@@ -5,6 +5,8 @@ import type {
   ValidationStatus,
 } from '../types/identifier';
 import {
+  buildInputIssues,
+  deriveStatus,
   isAsciiDigits,
   isAsciiUppercaseLetters,
   type NormalizedLine,
@@ -19,38 +21,7 @@ export const LLPIN_PREFIX_LENGTH = 3;
 export const LLPIN_SUFFIX_LENGTH = 4;
 
 const UNICODE_DASH_REGEX = /[\u2010-\u2015\u2212]/;
-
-function deriveStatus(issues: readonly ValidationIssue[]): ValidationStatus {
-  if (issues.some((issue) => issue.severity === 'error')) {
-    return 'invalid';
-  }
-  if (issues.some((issue) => issue.severity === 'warning')) {
-    return 'uncertain';
-  }
-  return 'valid';
-}
-
-function buildPreIssues(normalized: NormalizedLine): ValidationIssue[] {
-  const issues: ValidationIssue[] = [];
-  if (normalized.nonAsciiChars.length > 0) {
-    issues.push({
-      code: 'NON_ASCII_CHARACTER',
-      severity: 'error',
-      field: 'input',
-      message: `Contains non-ASCII character(s): ${normalized.nonAsciiChars.join(', ')}. Only standard ASCII letters, a hyphen (-), and digits are permitted.`,
-    });
-  }
-  if (normalized.hasInternalWhitespace) {
-    issues.push({
-      code: 'INTERNAL_WHITESPACE',
-      severity: 'error',
-      field: 'input',
-      message:
-        'Contains internal whitespace. Spaces inside an identifier are not removed automatically.',
-    });
-  }
-  return issues;
-}
+const NON_HYPHEN_SEPARATOR_REGEX = /^[^A-Za-z0-9-]$/;
 
 /**
  * Validates an Indian Limited Liability Partnership Identification Number (LLPIN)
@@ -61,7 +32,10 @@ function buildPreIssues(normalized: NormalizedLine): ValidationIssue[] {
  */
 export function validateLLPIN(normalized: NormalizedLine): ValidationResult {
   const value = normalized.normalizedInput;
-  const issues: ValidationIssue[] = buildPreIssues(normalized);
+  const issues: ValidationIssue[] = buildInputIssues(
+    normalized,
+    'Only standard ASCII letters, a hyphen (-), and digits are permitted.',
+  );
   const chars = Array.from(value);
 
   const result: ValidationResult = {
@@ -204,8 +178,12 @@ export function validateLLPIN(normalized: NormalizedLine): ValidationResult {
     return result;
   }
 
-  // Case 2: No ASCII hyphen — check for Unicode dash lookalike (e.g. en-dash, em-dash)
-  if (chars.length === LLPIN_TOTAL_LENGTH && UNICODE_DASH_REGEX.test(chars[3] ?? '')) {
+  // Case 2: No ASCII hyphen — check for non-standard separator (Unicode dash, '_', '/', '.')
+  const fourthChar = chars[3] ?? '';
+  if (
+    chars.length === LLPIN_TOTAL_LENGTH &&
+    (UNICODE_DASH_REGEX.test(fourthChar) || NON_HYPHEN_SEPARATOR_REGEX.test(fourthChar))
+  ) {
     const prefix = chars.slice(0, 3).join('');
     const sep = chars[3] ?? '';
     const suffix = chars.slice(4, 8).join('');

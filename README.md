@@ -69,7 +69,7 @@ cin-checker/
 │   ├── App.tsx             # Stateful UI shell & pagination
 │   ├── main.tsx
 │   └── index.css           # Design tokens & responsive styles
-├── tests/                  # Vitest unit tests (41 tests across 4 files)
+├── tests/                  # Vitest unit tests (42 tests across 4 files)
 ├── docs/
 │   ├── research.md         # Sources, verified rules, historical codes & uncertainties
 │   ├── architecture.md     # Mermaid data-flow diagram & module guide
@@ -130,7 +130,7 @@ npm run lint
 npm run build
 ```
 
-Current status: **41/41 Vitest tests passing**, **0 ESLint errors/warnings**, and **production build passing**. Full browser QA notes and discovered fixes are recorded in [`docs/testing.md`](docs/testing.md).
+Current status: **42/42 Vitest tests passing**, **0 ESLint errors/warnings**, and **production build passing**. Full browser QA notes and discovered fixes are recorded in [`docs/testing.md`](docs/testing.md).
 
 ---
 

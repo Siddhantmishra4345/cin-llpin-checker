@@ -1,3 +1,5 @@
+import type { ValidationIssue, ValidationStatus } from '../types/identifier';
+
 export interface NormalizedLine {
   lineNumber: number;
   rawInput: string;
@@ -137,4 +139,46 @@ export function normalizeLine(rawInput: string, lineNumber: number): NormalizedL
     nonAsciiChars,
     hasInternalWhitespace,
   };
+}
+
+/**
+ * Derives overall validation status from collected issues:
+ * any error -> invalid; else any warning -> uncertain; else valid.
+ */
+export function deriveStatus(issues: readonly ValidationIssue[]): ValidationStatus {
+  if (issues.some((issue) => issue.severity === 'error')) {
+    return 'invalid';
+  }
+  if (issues.some((issue) => issue.severity === 'warning')) {
+    return 'uncertain';
+  }
+  return 'valid';
+}
+
+/**
+ * Builds shared input-integrity issues for non-ASCII characters and internal whitespace.
+ */
+export function buildInputIssues(
+  normalized: NormalizedLine,
+  allowedDescription: string,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (normalized.nonAsciiChars.length > 0) {
+    issues.push({
+      code: 'NON_ASCII_CHARACTER',
+      severity: 'error',
+      field: 'input',
+      message: `Contains non-ASCII character(s): ${normalized.nonAsciiChars.join(', ')}. ${allowedDescription}`,
+    });
+  }
+  if (normalized.hasInternalWhitespace) {
+    issues.push({
+      code: 'INTERNAL_WHITESPACE',
+      severity: 'error',
+      field: 'input',
+      message:
+        'Contains internal whitespace. Spaces inside an identifier are not removed automatically.',
+    });
+  }
+  return issues;
 }

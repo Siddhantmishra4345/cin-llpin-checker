@@ -7,44 +7,14 @@ import type {
   ValidationStatus,
 } from '../types/identifier';
 import {
+  buildInputIssues,
+  deriveStatus,
   isAsciiDigits,
   isAsciiUppercaseLetters,
   type NormalizedLine,
 } from './normalize';
 
 export const CIN_LENGTH = 21;
-
-function deriveStatus(issues: readonly ValidationIssue[]): ValidationStatus {
-  if (issues.some((issue) => issue.severity === 'error')) {
-    return 'invalid';
-  }
-  if (issues.some((issue) => issue.severity === 'warning')) {
-    return 'uncertain';
-  }
-  return 'valid';
-}
-
-function buildPreIssues(normalized: NormalizedLine): ValidationIssue[] {
-  const issues: ValidationIssue[] = [];
-  if (normalized.nonAsciiChars.length > 0) {
-    issues.push({
-      code: 'NON_ASCII_CHARACTER',
-      severity: 'error',
-      field: 'input',
-      message: `Contains non-ASCII character(s): ${normalized.nonAsciiChars.join(', ')}. Only standard ASCII letters and digits are permitted.`,
-    });
-  }
-  if (normalized.hasInternalWhitespace) {
-    issues.push({
-      code: 'INTERNAL_WHITESPACE',
-      severity: 'error',
-      field: 'input',
-      message:
-        'Contains internal whitespace. Spaces inside an identifier are not removed automatically.',
-    });
-  }
-  return issues;
-}
 
 /**
  * Validates a 21-character Indian Corporate Identity Number (CIN) segment by segment:
@@ -60,7 +30,10 @@ export function validateCIN(
   currentYear: number = new Date().getFullYear(),
 ): ValidationResult {
   const value = normalized.normalizedInput;
-  const issues: ValidationIssue[] = buildPreIssues(normalized);
+  const issues: ValidationIssue[] = buildInputIssues(
+    normalized,
+    'Only standard ASCII letters and digits are permitted.',
+  );
 
   const baseResult: ValidationResult = {
     lineNumber: normalized.lineNumber,
@@ -102,6 +75,19 @@ export function validateCIN(
 
   // If internal whitespace exists in a 21-char string, segment offsets are shifted.
   if (normalized.hasInternalWhitespace) {
+    baseResult.status = deriveStatus(issues);
+    return baseResult;
+  }
+
+  // Avoid cascading offset errors when a 21-char CIN contains an unexpected hyphen.
+  if (value.includes('-')) {
+    issues.push({
+      code: 'CIN_UNEXPECTED_PUNCTUATION',
+      severity: 'error',
+      field: 'format',
+      message:
+        'CINs must contain only ASCII letters and digits with no hyphens (-). Remove punctuation only after verifying the original identifier.',
+    });
     baseResult.status = deriveStatus(issues);
     return baseResult;
   }

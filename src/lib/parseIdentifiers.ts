@@ -21,6 +21,7 @@ import { validateLLPIN } from './validateLLPIN';
 export const MAX_IDENTIFIERS = 5000;
 
 const UNICODE_DASH_REGEX = /[\u2010-\u2015\u2212]/;
+const LLPIN_ALT_SEPARATOR_REGEX = /^[A-Z]{3}[_/.\u2010-\u2015\u2212][0-9]{4}$/;
 const LLPIN_NO_HYPHEN_SHAPE = /^[A-Z0-9]{7}$/;
 const LLPIN_LIKE_NO_HYPHEN = /^[A-Z]{2,4}[0-9]{3,5}$/;
 const FCRN_LIKE = /^F-?[0-9]{4,7}$/;
@@ -36,6 +37,12 @@ export function classifyIdentifier(normalized: NormalizedLine): IdentifierRoute 
   const charLength = Array.from(value).length;
   const compactWithoutSpaces = value.replace(/\s+/g, '');
 
+  // Foreign Company Registration Number (FCRN) like F01234 or F-01234 — unsupported.
+  // Check before hyphenated LLPIN routing so F-01234 gets the specific FCRN hint.
+  if (FCRN_LIKE.test(value)) {
+    return 'unknown';
+  }
+
   // Near-CIN length strings (18–24 chars) without HTML angle brackets route to CIN
   // validation even if a stray hyphen is present (e.g. L17110-MH1973PLC01978).
   if (
@@ -47,6 +54,14 @@ export function classifyIdentifier(normalized: NormalizedLine): IdentifierRoute 
       normalized.nonAsciiChars.length > 0)
   ) {
     return 'cin';
+  }
+
+  // LLPIN-shaped with a non-hyphen separator (e.g. AAA–1234, AAA_1234, AAA/1234).
+  if (
+    charLength === 8 &&
+    (UNICODE_DASH_REGEX.test(Array.from(value)[3] ?? '') || LLPIN_ALT_SEPARATOR_REGEX.test(value))
+  ) {
+    return 'llpin';
   }
 
   // Contains an ASCII hyphen: route LLPIN-like candidates only (avoid routing
@@ -61,18 +76,9 @@ export function classifyIdentifier(normalized: NormalizedLine): IdentifierRoute 
     return 'unknown';
   }
 
-  if (charLength === 8 && UNICODE_DASH_REGEX.test(Array.from(value)[3] ?? '')) {
-    return 'llpin';
-  }
-
   // Exact 7-character string with no hyphen: could be LLPIN missing hyphen (e.g. AAA1234).
   if (charLength === 7 && LLPIN_NO_HYPHEN_SHAPE.test(value) && LLPIN_LIKE_NO_HYPHEN.test(value)) {
     return 'llpin';
-  }
-
-  // Foreign Company Registration Number (FCRN) like F01234 or F-01234 — unsupported.
-  if (FCRN_LIKE.test(value)) {
-    return 'unknown';
   }
 
   return 'unknown';

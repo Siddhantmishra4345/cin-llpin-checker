@@ -60,23 +60,60 @@ describe('parseIdentifiers — bulk processing', () => {
     expect(outcome.results[3]?.issues[0]?.code).toBe('UNSUPPORTED_IDENTIFIER');
   });
 
-  it('routes stray-hyphen CINs to CIN validation and tiny negative numbers to unknown', () => {
+  it('routes stray-hyphen CINs, FCRN-with-hyphen, alt LLPIN separators, and tiny numbers accurately', () => {
     const outcome = parseIdentifiers(
-      ['L17110-MH1973PLC01978', '-10', '2026-01-01'].join('\n'),
+      [
+        'L17110-MH1973PLC01978',
+        '-10',
+        '2026-01-01',
+        'F-01234',
+        'AAA_1234',
+        'AAA/1234',
+      ].join('\n'),
       { currentYear: 2026 },
     );
 
     expect(outcome.results[0]?.entityKind).toBe('company');
     expect(outcome.results[0]?.status).toBe('invalid');
-    expect(outcome.results[0]?.issues.some((i) => i.code === 'CIN_INVALID_STATE_FORMAT')).toBe(
-      true,
-    );
+    expect(outcome.results[0]?.issues).toHaveLength(1);
+    expect(outcome.results[0]?.issues[0]?.code).toBe('CIN_UNEXPECTED_PUNCTUATION');
 
     expect(outcome.results[1]?.entityKind).toBe('unknown');
     expect(outcome.results[1]?.issues[0]?.code).toBe('UNSUPPORTED_IDENTIFIER');
 
     expect(outcome.results[2]?.entityKind).toBe('unknown');
     expect(outcome.results[2]?.issues[0]?.code).toBe('UNSUPPORTED_IDENTIFIER');
+
+    expect(outcome.results[3]?.entityKind).toBe('unknown');
+    expect(outcome.results[3]?.issues[0]?.code).toBe('UNSUPPORTED_FORMAT_HINT');
+
+    expect(outcome.results[4]?.entityKind).toBe('llp');
+    expect(outcome.results[4]?.issues[0]?.code).toBe('LLPIN_NON_STANDARD_SEPARATOR');
+
+    expect(outcome.results[5]?.entityKind).toBe('llp');
+    expect(outcome.results[5]?.issues[0]?.code).toBe('LLPIN_NON_STANDARD_SEPARATOR');
+  });
+
+  it('processes the exact maximum batch of 5,000 mixed identifiers accurately and fast', () => {
+    const lines = Array.from({ length: MAX_IDENTIFIERS }, (_, i) => {
+      if (i % 5 === 0) return 'L17110MH1973PLC019786';
+      if (i % 5 === 1) return `AAC-${String(i).padStart(4, '0')}`;
+      if (i % 5 === 2) return `U72900KA2003PTC${String(i).padStart(6, '0')}`;
+      if (i % 5 === 3) return `L17110ZZ1973PLC${String(i).padStart(6, '0')}`;
+      return `INVALID-${i}`;
+    }).join('\n');
+
+    const start = performance.now();
+    const outcome = parseIdentifiers(lines, { currentYear: 2026 });
+    const elapsedMs = performance.now() - start;
+
+    expect(outcome.limitExceeded).toBe(false);
+    expect(outcome.summary.total).toBe(MAX_IDENTIFIERS);
+    expect(outcome.summary.valid).toBe(3000);
+    expect(outcome.summary.uncertain).toBe(1000);
+    expect(outcome.summary.invalid).toBe(1000);
+    expect(outcome.summary.duplicates).toBe(999);
+    expect(elapsedMs).toBeLessThan(1000);
   });
 
   it('processes 1,500 identifiers efficiently without losing order', () => {

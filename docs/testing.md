@@ -8,15 +8,15 @@ This document records the actual automated tests, browser QA checks, independent
 
 | Check | Command | Result |
 | :--- | :--- | :--- |
-| Unit tests (Vitest) | `npm run test` | **4 test files passed, 41/41 tests passed** |
+| Unit tests (Vitest) | `npm run test` | **4 test files passed, 42/42 tests passed** |
 | Linting (ESLint + `typescript-eslint` strict) | `npm run lint` | **0 errors, 0 warnings** |
-| Type check & production build | `npm run build` (`tsc -b && vite build`) | **Succeeded in 730 ms** (`dist/assets/index-BfSUtTYY.js`: 196.88 kB, gzip 60.40 kB; CSS: 15.57 kB, gzip 3.48 kB) |
+| Type check & production build | `npm run build` (`tsc -b && vite build`) | **Succeeded cleanly** (`dist/assets/index-*.js` ~60.7 kB gzipped; CSS ~3.5 kB gzipped) |
 
 ### Test Coverage (`tests/`)
 - **`tests/normalize.test.ts` (6 tests):** Unix/Windows/CR newlines, ASCII-only uppercasing (no Unicode case-folding), non-ASCII lookalike & zero-width char detection, outer trimming & raw-input preservation, blank-line handling, ASCII digit/letter checks.
 - **`tests/validateCIN.test.ts` (19 tests):** Verified corporate records (Reliance Industries, Bombay Dyeing `1879`, Google India, ONGC, NTPC, Gujarat State Electricity Corp., Uttarakhand `UR`, Chhattisgarh `CT`, Telangana `TG`, Odisha `OR`, Rainmatter Foundation `NPL`), leading zeros in NIC & registration numbers, all 12 documented company types, prototype-key safety, historical/alternate state codes (`DD`, `DN`, `TS`, `OD`, `UK`, `LA`), wrong length without cascading errors, invalid listing status, non-numeric NIC code, unknown state (`ZZ` → `uncertain`), unsupported company type (`XYZ` → `uncertain`), non-numeric/zero/future years, current year allowed, non-numeric registration number, multiple independent errors in one pass, Cyrillic lookalike rejection, and internal-whitespace rejection.
 - **`tests/validateLLPIN.test.ts` (7 tests):** Real-world LLPINs (`AAC-4362`, `AAB-9850`, lowercase `aba-2030`) with no fabricated metadata, missing hyphen (`AAA1234`), wrong prefix digits/length, wrong suffix letters/length, non-standard Unicode dash lookalike, multiple hyphens, and internal whitespace.
-- **`tests/parseAndExport.test.ts` (9 tests):** Empty and blank-only input, CRLF + original line numbers + duplicate tracking, HTML/script/formula/FCRN/200-char inputs, stray-hyphen CIN and short negative-number/date routing regression test, 1,500-identifier batch performance (`< 1s` assertion), `MAX_IDENTIFIERS` enforcement without truncation, CSV formula-injection neutralization (including whitespace-padded triggers), RFC 4180 quoting, and original/leading-zero/LLP metadata preservation.
+- **`tests/parseAndExport.test.ts` (10 tests):** Empty and blank-only input, CRLF + original line numbers + duplicate tracking, HTML/script/formula/FCRN/200-char inputs, stray-hyphen CIN, `F-01234`, `AAA_1234`/`AAA/1234`, and short negative-number/date routing regression tests, 1,500-identifier and exact 5,000-identifier max-batch tests, `MAX_IDENTIFIERS` enforcement without truncation, CSV formula-injection neutralization (including whitespace-padded triggers), RFC 4180 quoting, and original/leading-zero/LLP metadata preservation.
 
 ---
 
@@ -69,3 +69,45 @@ All 12 functional/accessibility checks were executed in a live browser against t
 - **How discovered:** Live browser inspection across `1440×900`, `768×1024`, and `375×812`.
 - **Fix:** Widened container `--max-width` to `1320px`; applied `white-space: nowrap` (`.is-compact`) for identifiers `≤ 24` chars; switched the table/card breakpoint from `768px` to `1024px` with a 2-column card grid on tablets (`680px–1023px`); placed `Line X` + `StatusBadge` on the top row above the full-width CIN on mobile cards; and aligned desktop expand-button visibility with mobile cards. Also clarified the export button label as `Export CSV (all)` when a status filter is active.
 - **Re-verification:** Hard-reloaded `http://127.0.0.1:4173/` and confirmed single-line CINs at `1440px` (`163.3px × 19.4px`), 2-column card grid with zero clipping at `768px`, single-line CINs with zero orphan digit at `375px`, and `Export CSV (all)` toggle when filtered.
+
+---
+
+## 4. Final Senior-Engineer Audit Findings & Fixes
+
+### Issue 5: `F-01234` (FCRN with hyphen) misrouted to LLPIN validation
+- **Problem:** `FCRN_LIKE` was checked *after* `if (value.includes('-'))`, so `F01234` showed the FCRN hint while `F-01234` routed to `validateLLPIN` and reported three noisy LLPIN errors.
+- **How discovered:** Adversarial 51-case stress-test script run during final audit.
+- **Fix:** Moved `if (FCRN_LIKE.test(value)) return 'unknown';` to the top of `classifyIdentifier` in `src/lib/parseIdentifiers.ts`.
+- **Regression test:** Added `F-01234` assertion in `tests/parseAndExport.test.ts`.
+
+### Issue 6: `AAA_1234` / `AAA/1234` gave generic unsupported error instead of separator error
+- **Problem:** Unicode dashes (`AAA–1234`) triggered `LLPIN_NON_STANDARD_SEPARATOR`, whereas ASCII wrong separators (`AAA_1234`, `AAA/1234`) fell through to `UNSUPPORTED_IDENTIFIER`.
+- **How discovered:** Adversarial 51-case stress-test script.
+- **Fix:** Added `LLPIN_ALT_SEPARATOR_REGEX` in `src/lib/parseIdentifiers.ts` and widened separator detection in `src/lib/validateLLPIN.ts`.
+- **Regression test:** Added `AAA_1234` and `AAA/1234` assertions in `tests/parseAndExport.test.ts`.
+
+### Issue 7: Cascading offset errors on 21-char CIN containing an unexpected hyphen
+- **Problem:** `L17110-MH1973PLC01978` shifted all downstream segment positions by 1, producing 4 misleading segment errors (`state`, `year`, `companyType`, `registrationNumber`).
+- **How discovered:** Adversarial 51-case stress-test script.
+- **Fix:** Added dedicated `CIN_UNEXPECTED_PUNCTUATION` issue code in `src/types/identifier.ts` and short-circuited with a single clear error in `src/lib/validateCIN.ts`.
+- **Regression test:** Verified `issues` length is `1` with code `CIN_UNEXPECTED_PUNCTUATION` in `tests/parseAndExport.test.ts` and confirmed live in browser.
+
+### Issue 8: Telangana code `TS` under-classified as `alternate` instead of corroborated `current`
+- **Problem:** Independent verification found a real active 2024 MCA record using `TS` (`U62090TS2024PTC181435`, Little Odisha Technologies Private Limited, ROC Hyderabad), alongside 8 additional corroborated state/UT records (`AR`, `ML`, `MN`, `MZ`, `NL`, `PB`, `PY`, `TR`).
+- **How discovered:** Second-pass corporate record verification against ZaubaCorp.
+- **Fix:** Upgraded `TS` to `status: 'current'` and recorded the corroborated examples in `src/data/stateCodes.ts` and `docs/research.md`.
+- **Regression test:** Verified `U62090TS2024PTC181435` produces `valid` with `0` issues in `tests/validateCIN.test.ts` and confirmed live in browser.
+
+### Issue 9: Duplicated `deriveStatus` and input-integrity helpers
+- **Problem:** `validateCIN.ts` and `validateLLPIN.ts` duplicated identical `deriveStatus` and `buildPreIssues` logic.
+- **How discovered:** Maintainability review of `src/lib/`.
+- **Fix:** Consolidated `deriveStatus` and `buildInputIssues` into `src/lib/normalize.ts`.
+
+### Issue 10: UX/a11y polish (`Needs review` badge, landmark naming, mobile summary symmetry)
+- **Problem:** Row badge `"Review"` was terser than `"Unsupported / review"`; `<section>` and `<textarea>` shared the `"Corporate identifiers"` accessible name; on `375px` mobile the 5th summary card sat alone on row 3.
+- **How discovered:** Final desktop/mobile browser QA review.
+- **Fix:** Renamed badge to `"Needs review"` with an explanatory `title` attribute; set `aria-label="Identifier input"` on the input `<section>`; spanned the first summary card (`Total checked`) across 2 columns on `< 640px`.
+
+### Final 5,000-identifier & 5,001-identifier Verification
+- **Engine benchmark (Node):** `parseIdentifiers` parsed **5,000** mixed identifiers in **25.26 ms**; `buildResultsCsv` generated **1,123,804 bytes** in **8.80 ms**; LLPIN metadata leak check passed (**0 leaks**).
+- **Live browser verification:** Validated 5,000 mixed identifiers in **876 ms** (`Page 1 of 50`, filter `Unsupported / review` → `1,250` rows / `Page 1 of 13`), exported `cin-llpin-validation-results_1.csv` (`1,151,479 bytes`), and verified 5,001 identifiers trigger the red `"Input limit exceeded"` alert with no results rendered and zero truncation.

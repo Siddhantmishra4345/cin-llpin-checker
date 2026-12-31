@@ -433,9 +433,17 @@ select {
   gap: 10px;
 }
 
+.summary-grid .stat-card:first-child {
+  grid-column: span 2;
+}
+
 @media (min-width: 640px) {
   .summary-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .summary-grid .stat-card:first-child {
+    grid-column: auto;
   }
 }
 

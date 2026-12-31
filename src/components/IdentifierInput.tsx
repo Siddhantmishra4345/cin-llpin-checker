@@ -37,9 +37,9 @@ export function IdentifierInput({
   }
 
   return (
-    <section className="panel" aria-labelledby="input-heading">
+    <section className="panel" aria-label="Identifier input">
       <div className="input-header">
-        <label htmlFor="identifier-input" id="input-heading" className="input-label">
+        <label htmlFor="identifier-input" className="input-label">
           Corporate identifiers
         </label>
         <span className={`input-meta tabular${overLimit ? ' over-limit' : ''}`}>

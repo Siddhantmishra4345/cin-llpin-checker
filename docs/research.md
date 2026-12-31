@@ -61,16 +61,27 @@ Checking real corporate records caught several critical differences between mode
 | Chhattisgarh | **`CT`** | `CG` (alternate) | `U40108CT2003SGC015820` (CSPTCL); `U72900CT2019PTC009553` (Caxial Technologies) |
 | Uttarakhand | **`UR`** | `UA` (historical), `UK` / `UT` (alternate) | `U40109UR2001SGC025867` (Uttarakhand Power Corp. Ltd.) |
 | Odisha | **`OR`** | `OD` (alternate post-2011 renaming) | `U40102OR2004SGC007553` (OPTCL); `U13100OR1956SGC000313` (OMC) |
-| Telangana | **`TG`** | `TS` (alternate/transition code) | `U65923TG2014SGC095085` (Telangana Power Finance Corp.); `U72900TG2021PTC158040` |
+| Telangana | **`TG`**, **`TS`** | Both corroborated in real records | `U65923TG2014SGC095085` (Telangana Power Finance Corp.); `U72900TG2021PTC158040`; `U62090TS2024PTC181435` (Little Odisha Technologies, 2024) |
 | Daman & Diu / Dadra & Nagar Haveli | `DD`, `DN` (historical) | Merged into a single UT effective Jan 2020 (`ddd.gov.in`); legacy CINs retain `DD` and `DN`. | — |
 | Andhra Pradesh | `AP` | Also covers pre-2014 undivided AP registrations. | — |
 | Ladakh | `LA` | Union territory formed in October 2019. | — |
+
+### Additional state/UT records corroborated during final audit
+- **Arunachal Pradesh (`AR`):** `U14107AR1991SGC003531` (Arunachal Pradesh Mineral Development and Trading Corporation Ltd)
+- **Manipur (`MN`):** `U40101MN2013SGC008343` (Manipur State Power Distribution Company Limited)
+- **Meghalaya (`ML`):** `U40101ML2009SGC008374` (Meghalaya Energy Corporation Limited)
+- **Mizoram (`MZ`):** `U15134MZ1989SGC003379` (Mizoram Food and Allied Industries Corporation Ltd)
+- **Nagaland (`NL`):** `U75112NL1970SGC001312` (Nagaland Industrial Development Corporation Limited)
+- **Puducherry (`PY`):** `U40109PY1993SGC000876`
+- **Punjab (`PB`):** `U52322PB2004PTC027232` (Punjab Cloth House Private Limited)
+- **Telangana (`TS`):** `U62090TS2024PTC181435` (Little Odisha Technologies Private Limited)
+- **Tripura (`TR`):** `U23201TR1990SGC003451` (Tripura Natural Gas Co. Ltd)
 
 ### Standard current codes included in `src/data/stateCodes.ts`
 `AN`, `AP`, `AR`, `AS`, `BR`, `CH`, `CT`, `DL`, `GA`, `GJ`, `HP`, `HR`, `JH`, `JK`, `KA`, `KL`, `LA`, `LD`, `MH`, `ML`, `MN`, `MP`, `MZ`, `NL`, `PB`, `PY`, `RJ`, `SK`, `TG`, `TN`, `TR`, `UP`, `UR`, `WB` (plus historical/alternate codes `CG`, `DD`, `DN`, `OD`, `OR`, `TS`, `UA`, `UK`, `UT` with clear informational notes).
 
 ### Conflicting / uncorroborated claims intentionally excluded
-Isolated third-party blog posts (`companysregistration.com`, `falconebiz.com`) listed sub-jurisdiction aliases such as `PN`, `TZ`, `DC`, `WR`, `ME`, `MR`, and `PD`. Because no corroborating live corporate records were retrieved for these aliases in this session, they are **not** hard-coded as valid. If entered by a user, the validator flags them as **`uncertain` (`Review`)** so reviewers can verify them directly against MCA master data.
+Isolated third-party blog posts (`companysregistration.com`, `falconebiz.com`) listed sub-jurisdiction aliases such as `PN`, `TZ`, `DC`, `WR`, `ME`, `MR`, `PD`, `PJ`, and `MG`. Because no corroborating live corporate records were retrieved for these aliases across either research pass, they are **not** hard-coded as valid. If entered by a user, the validator flags them as **`uncertain` (`Needs review`)** so reviewers can verify them directly against MCA master data.
 
 ---
 

@@ -131,10 +131,20 @@ describe('validateCIN — independently researched real corporate records', () =
     expect(dn.status).toBe('valid');
     expect(dn.stateName).toBe('Dadra and Nagar Haveli');
 
-    const ts = check('U72900TS2022PTC001234');
+    const ts = check('U62090TS2024PTC181435');
     expect(ts.status).toBe('valid');
     expect(ts.stateName).toBe('Telangana');
-    expect(ts.issues.some((i) => i.code === 'CIN_ALTERNATE_STATE_CODE')).toBe(true);
+    expect(ts.issues).toHaveLength(0);
+
+    // Additional corroborated state/UT records from final audit
+    expect(check('U40101ML2009SGC008374').stateName).toBe('Meghalaya');
+    expect(check('U15134MZ1989SGC003379').stateName).toBe('Mizoram');
+    expect(check('U75112NL1970SGC001312').stateName).toBe('Nagaland');
+    expect(check('U40101MN2013SGC008343').stateName).toBe('Manipur');
+    expect(check('U23201TR1990SGC003451').stateName).toBe('Tripura');
+    expect(check('U14107AR1991SGC003531').stateName).toBe('Arunachal Pradesh');
+    expect(check('U52322PB2004PTC027232').stateName).toBe('Punjab');
+    expect(check('U40109PY1993SGC000876').stateName).toBe('Puducherry');
 
     const od = check('U72900OD2022PTC001234');
     expect(od.status).toBe('valid');
